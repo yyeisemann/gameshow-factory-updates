@@ -2178,7 +2178,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 
 
 /* ===================== Batch 16: Automatic updates ===================== */
-const GSF_VERSION='2026.12.11.0356';
+const GSF_VERSION='2026.12.11.1513';
 let GSF_UPD={rel:null,panel:false,busy:false,pct:0,msg:''};
 GSF_BK_SKIP.push('appFile','updSkip');
 function gsfVerNewer(a,b){let x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0)}return false}
@@ -2786,6 +2786,51 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .gsf-zin{position:relative;width:100%;height:100%;transform-style:preserve-3d}
 .gsf-zin>.match-tile{position:absolute!important;inset:0;width:100%!important;height:100%!important;margin:0!important;backface-visibility:hidden;-webkit-backface-visibility:hidden;visibility:visible!important;box-shadow:0 10px 40px rgba(0,0,0,.6)}
 .gsf-zin>.gsf-zf{transform:rotateY(180deg)}
+</style>`);
+
+/* ===================== Batch 28: Live scores panel — real teams for the game on screen, type a score ===================== */
+function gsfSetScore(i,v){let t=show.teams[i];if(!t)return;let n=Math.round(Number(String(v).replace(/[^\d-]/g,'')));if(!Number.isFinite(n))return renderScores();let up=n>t.score;t.score=n;if(up)fireCue('score',2500);renderScores();sync()}
+renderScores=(orig=>function(){let el=$('scores');if(!el)return;let head=el.previousElementSibling,h2=head&&head.querySelector('h2'),rb=head&&head.querySelector('button');
+ if(game==='matchplay'){let l=matchSettings().live;if(h2)h2.textContent='Matching pairs';if(rb)rb.style.display='none';el.innerHTML=l&&l.players&&l.players.length?l.players.map(p=>'<div class="score"><span class="name">'+esc(p.name)+'</span><strong>'+(p.matches||0)+' pairs</strong></div>').join('')+'<p class="small muted">Counted automatically from the board.</p>':'<p class="small muted">Pairs show here once the game starts.</p>';return}
+ if(h2)h2.textContent='Team scores';if(rb)rb.style.display='';
+ el.innerHTML=show.teams.length?show.teams.map((t,i)=>'<div class="score"><span class="name" dir="auto">'+esc(t.name)+'</span><button title="Take away 10" onclick="adjust('+i+',-10)">−</button><input class="gsf-score-in" type="text" inputmode="numeric" value="'+t.score+'" title="Type a score and press Enter" onfocus="this.select()" onkeydown="if(event.key===\'Enter\')this.blur()" onchange="gsfSetScore('+i+',this.value)"><button title="Add 10" onclick="adjust('+i+',10)">+</button></div>').join('')+'<p class="small muted">The teams playing now. Type a number to set a score, or use − / +.</p>':'<p class="small muted">No teams yet — set them up in the game.</p>'})(renderScores);
+render=(orig=>function(){orig.apply(this,arguments);if(!audience)renderScores()})(render);
+document.head.insertAdjacentHTML('beforeend','<style>.score .gsf-score-in{width:64px;margin-left:auto;text-align:right;font-weight:800;color:var(--gold);background:#0d1730;border:1px solid #2b3c66;border-radius:6px;padding:4px 6px;font-variant-numeric:tabular-nums}.score .gsf-score-in:focus{outline:2px solid var(--gold)}</style>');
+
+/* ===================== Batch 29: Events — several games in a row, game score + carried-over total ===================== */
+const GSF_EV_MODES={place:'Placement points (1st = 3, 2nd = 2, 3rd = 1)',points:'Most total points',wins:'Most games won'};
+function gsfEv(){return show.event&&show.event.on?show.event:null}
+function gsfGameIds(){return GSF_HOME_GAMES.map(g=>g[0]).concat(['survey'])}
+function gsfCurScores(){if(game==='matchplay'){let l=matchSettings().live;return l&&l.players?l.players.map(p=>({name:p.name,score:p.matches||0})):[]}return show.teams.map(t=>({name:t.name,score:Number(t.score)||0}))}
+function gsfPlaces(sc){let arr=Object.entries(sc).sort((a,b)=>b[1]-a[1]),out={};arr.forEach(([n,s],i)=>{let place=1+arr.filter(x=>x[1]>s).length;out[n]=place});return out}
+function gsfEvTally(ev){let t={};(ev.results||[]).forEach(r=>{let pl=gsfPlaces(r.scores);Object.entries(r.scores).forEach(([n,s])=>{let x=t[n]||(t[n]={points:0,place:0,wins:0});x.points+=s;x.place+=Math.max(0,4-pl[n]);if(pl[n]===1&&Object.keys(r.scores).length>1)x.wins++})});return t}
+function gsfEvMetric(ev,x){return !x?0:ev.mode==='points'?x.points:ev.mode==='wins'?x.wins:x.place}
+function gsfEvLabel(ev,v,live){return ev.mode==='points'?(live?'+'+v+' carried over':v+' pts'):ev.mode==='wins'?(v===1?'1 game won':v+' games won'):(v===1?'1 event point':v+' event points')}
+function gsfEvStart(){let name=($('gsfEvName')?.value||'').trim()||'Game night',mode=$('gsfEvMode')?.value||'place';show.event={on:true,name,mode,results:[],started:Date.now()};gsfToast('Event started: '+name);sync();render()}
+function gsfEvFinish(silent){let ev=gsfEv();if(!ev)return;let sc=gsfCurScores();if(!sc.length||sc.every(x=>!x.score)){if(!silent)gsfNotice('No points in this game yet — nothing to add.');return false}let scores={};sc.forEach(x=>scores[x.name]=(scores[x.name]||0)+x.score);ev.results.push({game,title:gameTitles[game]||game,scores,at:Date.now()});show.teams.forEach(t=>t.score=0);ev.dirty=false;gsfToast('✓ Added to '+ev.name+' — game scores reset for the next game');sync();render();return true}
+function gsfEvEnd(){let ev=gsfEv();if(!ev)return;if(!confirm('End “'+ev.name+'”? The standings stay on screen until you start a new event.'))return;ev.on=false;show.lastEvent=ev;sync();render()}
+function gsfEvUndo(){let ev=gsfEv();if(!ev||!ev.results.length)return;let r=ev.results[ev.results.length-1];if(!confirm('Remove “'+r.title+'” from the event totals?'))return;ev.results.pop();sync();render()}
+function gsfEvStandings(){let ev=gsfEv()||show.lastEvent;if(!ev)return;setStage({kind:'gsfStandings'})}
+state=(orig=>function(){let s=orig();s.event=gsfEv()||show.lastEvent||null;return s})(state);
+/* panel */
+function gsfEvPanel(){let ev=gsfEv();if(!ev)return '<div class="panel gsf-ev"><div class="tag">Playing several games?</div><p class="small muted">Start an event to keep a running total across games. Each game still has its own score.</p><input id="gsfEvName" placeholder="Event name, e.g. Chanukah party"><label class="small">Overall winner<select id="gsfEvMode">'+Object.entries(GSF_EV_MODES).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select></label><button class="primary" onclick="gsfEvStart()">🏆 Start an event</button></div>';
+ let t=gsfEvTally(ev),names=[...new Set(gsfCurScores().map(x=>x.name).concat(Object.keys(t)))],cur={};gsfCurScores().forEach(x=>cur[x.name]=x.score);
+ let rows=names.map(n=>{let m=gsfEvMetric(ev,t[n]);return {n,m,tot:ev.mode==='points'?m+(cur[n]||0):m}}).sort((a,b)=>b.tot-a.tot);
+ return '<div class="panel gsf-ev"><div class="tag">🏆 '+esc(ev.name)+'</div><p class="small muted">'+ev.results.length+' game'+(ev.results.length===1?'':'s')+' finished · winner by '+esc(GSF_EV_MODES[ev.mode].toLowerCase())+'</p><table class="gsf-ev-t"><tr><th></th><th>This game</th><th>'+(ev.mode==='points'?'Total':'Event')+'</th></tr>'+rows.map(r=>'<tr><td dir="auto">'+esc(r.n)+'</td><td>'+(cur[r.n]??'—')+'</td><td><b>'+r.tot+'</b></td></tr>').join('')+'</table><button class="primary" onclick="gsfEvFinish()">🏁 Finish this game — add to event</button><div class="row"><button onclick="gsfEvStandings()">📊 Show standings</button>'+(ev.results.length?'<button onclick="gsfEvUndo()">↶ Undo last</button>':'')+'<button class="bad" onclick="gsfEvEnd()">End event</button></div></div>'}
+renderScores=(orig=>function(){orig();let el=$('scores');if(!el)return;let old=document.querySelector('.gsf-ev');if(old)old.remove();el.insertAdjacentHTML('afterend',gsfEvPanel())})(renderScores);
+gsfRightColumn=(orig=>function(){orig();if(gsfEv()&&gsfGameIds().includes(game))document.body.classList.remove('gsf-no-right')})(gsfRightColumn);
+/* remind before switching games */
+navigate=(orig=>function(g){let ev=gsfEv();if(ev&&g!==game&&gsfGameIds().includes(g)&&gsfGameIds().includes(game)&&gsfCurScores().some(x=>x.score)){if(confirm('Add the '+(gameTitles[game]||'last game')+' scores to “'+ev.name+'” before moving on?\n\nOK = add them and reset scores · Cancel = keep the scores as they are'))gsfEvFinish(true)}return orig.apply(this,arguments)})(navigate);
+/* audience: carried-over line under each team + standings screen */
+renderAudience=(orig=>function(d){let r=orig.apply(this,arguments);try{let ev=d.event;if(ev&&ev.on&&ev.results&&ev.results.length&&d.stage.kind!=='gsfStandings'){let t=gsfEvTally(ev);document.querySelectorAll('#audScores .teamchip').forEach(c=>{if(c.querySelector('.gsf-carry'))return;let nm=(c.firstChild&&c.firstChild.nodeType===3?c.firstChild.textContent:(c.querySelector('.podium-label')||{}).textContent||'').trim();let x=t[nm];if(!x)return;let v=gsfEvMetric(ev,x);c.insertAdjacentHTML('beforeend','<small class="gsf-carry">'+esc(gsfEvLabel(ev,v,true))+'</small>')})}}catch(e){}return r})(renderAudience);
+stageContent=(orig=>function(d,mini){if(!d||!d.stage||d.stage.kind!=='gsfStandings')return orig(d,mini);let ev=d.event;if(!ev)return '<div class="gsf-st"><h1>Standings</h1></div>';let t=gsfEvTally(ev),names=Object.keys(t).sort((a,b)=>gsfEvMetric(ev,t[b])-gsfEvMetric(ev,t[a]));let top=names.length?gsfEvMetric(ev,t[names[0]]):0;
+ return '<div class="gsf-st"><div class="gsf-st-k">'+(ev.on?'STANDINGS':'FINAL STANDINGS')+'</div><h1 dir="auto">'+esc(ev.name)+'</h1><table><tr><th></th><th>Team</th>'+ev.results.map((r,i)=>'<th title="'+esc(r.title)+'">'+(i+1)+'. '+esc(r.title.length>16?r.title.slice(0,15)+'…':r.title)+'</th>').join('')+'<th>'+(ev.mode==='points'?'Total':ev.mode==='wins'?'Wins':'Event pts')+'</th></tr>'+names.map((n,i)=>{let m=gsfEvMetric(ev,t[n]);return '<tr class="'+(m===top&&top>0?'lead':'')+'"><td>'+(m===top&&top>0?'🏆':(i+1))+'</td><td dir="auto">'+esc(n)+'</td>'+ev.results.map(r=>{let pl=gsfPlaces(r.scores);return '<td>'+(n in r.scores?r.scores[n]+(pl[n]===1&&Object.keys(r.scores).length>1?' ★':''):'—')+'</td>'}).join('')+'<td><b>'+m+'</b></td></tr>'}).join('')+'</table><p class="gsf-st-n">★ = won that game'+(ev.mode==='place'?' · each game: 1st = 3, 2nd = 2, 3rd = 1':'')+'</p></div>'})(stageContent);
+document.head.insertAdjacentHTML('beforeend',`<style>
+.gsf-ev input,.gsf-ev select{width:100%;margin:4px 0 8px}.gsf-ev button{margin-top:6px}.gsf-ev .row{flex-wrap:wrap;gap:6px}.gsf-ev .primary{width:100%}
+.gsf-ev-t{width:100%;border-collapse:collapse;font-size:13px;margin:6px 0}.gsf-ev-t th{font-size:11px;color:#8fa6d4;text-align:right;font-weight:600}.gsf-ev-t td{padding:4px 2px;border-top:1px solid #22325a;text-align:right}.gsf-ev-t td:first-child,.gsf-ev-t th:first-child{text-align:left}.gsf-ev-t b{color:var(--gold)}
+.gsf-carry{display:block;font-size:clamp(10px,1vw,18px);font-weight:700;color:#bcd0ff;opacity:.9;margin-top:2px;letter-spacing:.02em}
+.gsf-st{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.4vh;padding:2vh 3vw;box-sizing:border-box}.gsf-st-k{color:#ffcc68;letter-spacing:.3em;font-weight:900;font-size:clamp(12px,1.6vw,26px)}.gsf-st h1{margin:0;font-size:clamp(24px,4vw,70px)}
+.gsf-st table{border-collapse:separate;border-spacing:0 .6vh;font-size:clamp(12px,1.7vw,30px);min-width:60%}.gsf-st th{color:#a9bbe0;font-weight:700;padding:0 1.2vw;font-size:.7em;text-transform:uppercase;letter-spacing:.06em}.gsf-st td{background:#101b35dd;padding:1vh 1.2vw;text-align:center;font-weight:800}.gsf-st td:nth-child(2){text-align:left}.gsf-st td:first-child{border-radius:12px 0 0 12px}.gsf-st td:last-child{border-radius:0 12px 12px 0;color:#ffcc68;font-size:1.25em}.gsf-st tr.lead td{background:linear-gradient(180deg,#3a2f0c,#241d08);border-top:2px solid #ffcc68;border-bottom:2px solid #ffcc68}.gsf-st-n{color:#a9bbe0;font-size:clamp(10px,1.1vw,18px)}
 </style>`);
 
 </script></body></html>
