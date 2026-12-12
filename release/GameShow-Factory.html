@@ -2178,7 +2178,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 
 
 /* ===================== Batch 16: Automatic updates ===================== */
-const GSF_VERSION='2026.12.11.2044';
+const GSF_VERSION='2026.12.12.2354';
 let GSF_UPD={rel:null,panel:false,busy:false,pct:0,msg:''};
 GSF_BK_SKIP.push('appFile','updSkip');
 function gsfVerNewer(a,b){let x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0)}return false}
@@ -2935,5 +2935,35 @@ if(!audience)gsfGet('prefs').then(p=>{if(p&&p.profile)gsfPrefs.profile=p.profile
 let gsfUpdShown=null;
 gsfUpdRefresh=(orig=>function(){orig.apply(this,arguments);if(audience)return;let r=GSF_UPD.rel;if(!r||gsfUpdShown===r.version||$('gsfUpdBig'))return;gsfGet('updSkip').then(skip=>{if(skip===r.version||gsfUpdShown===r.version)return;gsfUpdShown=r.version;let b=document.createElement('div');b.id='gsfUpdBig';b.className='gsf-modal';b.innerHTML='<div class="gsf-modal-card gsf-upd-big"><div class="tag">New version</div><h2>⬆ An update is ready</h2><p>Version <b>'+esc(r.version)+'</b></p>'+(r.notes?'<div class="gsf-upd-notes" dir="auto">'+esc(r.notes)+'</div>':'')+'<div class="row"><button class="primary" id="gsfUpdGo">Update now</button><button id="gsfUpdLater">Later</button></div><p class="small muted">Takes about a minute. Your shows and settings are kept. You can also update later with the ⬆ Update button at the top.</p></div>';document.body.appendChild(b);$('gsfUpdGo').onclick=()=>{b.remove();GSF_UPD.panel=true;gsfUpdRefresh()};$('gsfUpdLater').onclick=()=>b.remove()}).catch(()=>{})})(gsfUpdRefresh);
 document.head.insertAdjacentHTML('beforeend','<style>.gsf-upd-big{max-width:520px;text-align:center}.gsf-upd-big h2{font-size:30px;margin:6px 0}.gsf-upd-big .row{justify-content:center;gap:10px;margin:14px 0 6px}.gsf-upd-big .primary{font-size:18px;padding:12px 22px}.gsf-upd-notes{background:#0d1730;border:1px solid #2b3c66;border-radius:10px;padding:10px 12px;text-align:left;white-space:pre-wrap;margin-top:8px}.gsf-prof-on{background:#14301f;border:1px solid #2f7a4a;border-radius:8px;padding:6px 10px}.gsf-prof-list .row{gap:8px;align-items:center;margin:4px 0;padding:6px 8px;background:#101b35;border-radius:8px}</style>');
+
+/* ===================== Batch 32: Screen link — show the audience view on another computer ===================== */
+const GSF_SCREEN_CODE=(typeof window.GSF_SCREEN==='string'&&window.GSF_SCREEN)||'';
+if(audience&&GSF_SCREEN_CODE){
+ (function(){let ws=null,last=0,offset=0;
+  $('app').innerHTML='<div class="stage"><div class="stagebody"><div class="big">📺 Screen '+esc(GSF_SCREEN_CODE)+'</div><div class="sub" id="gsfScrWait">Connecting…</div></div></div>';
+  function msg(t){let e=$('gsfScrWait');if(e)e.textContent=t}
+  function open(){try{ws&&ws.close()}catch(e){}ws=new WebSocket(location.origin.replace(/^http/,'ws')+'/ws?role=screen&room='+encodeURIComponent(GSF_SCREEN_CODE));
+   ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}
+    if(m.type==='noroom'){msg('Waiting for the presenter to open GameShow Factory and click 📺 Screen link…');return}
+    if(m.type==='waiting'){msg('Connected. Waiting for the presenter…');return}
+    if(m.type==='screen'&&m.d){try{let d=JSON.parse(m.d);if(d.now)offset=Date.now()-d.now;let tu=d.stage&&d.stage.timeUp;if(tu&&tu.at)tu.at+=offset;renderAudience(d);last=Date.now()}catch(err){console.error(err)}}};
+   ws.onclose=()=>setTimeout(open,2000)}
+  open();setInterval(()=>{try{ws&&ws.readyState===1&&ws.send('{"type":"ping"}')}catch(e){}},20000);
+  document.title='GameShow Factory — Screen '+GSF_SCREEN_CODE})();
+}
+var gsfScrLast='',gsfScrT=null,gsfScrPanel=false;window.GSF_SCREENS=0;
+ function gsfScrSend(){gsfScrT=null;if(!GSB.ws||GSB.ws.readyState!==1)return;try{let d=state();d.now=Date.now();let s=JSON.stringify(d);if(s===gsfScrLast)return;gsfScrLast=s;GSB.ws.send(JSON.stringify({type:'screen',d:s}))}catch(e){console.warn(e)}}
+if(!audience)sync=(orig=>function(){let r=orig.apply(this,arguments);if(GSB.ws&&GSB.ws.readyState===1&&(window.GSF_SCREENS||GSB.screenOn)&&!gsfScrT)gsfScrT=setTimeout(gsfScrSend,120);return r})(sync);
+if(!audience)setInterval(()=>{if(clock&&(window.GSF_SCREENS||GSB.screenOn))sync()},1000);
+ /* listen for screen counts from the server */
+if(!audience)setInterval(()=>{let ws=GSB.ws;if(!ws||ws.gsfScr)return;ws.gsfScr=true;ws.addEventListener('message',e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}if(m.type==='screens'){window.GSF_SCREENS=m.n;gsfScrLast='';if(m.n)sync();gsfScrRefresh()}})},500);
+ function gsfScrLink(){return GSB.code?GSB_URL+'/screen/'+GSB.code:''}
+ function gsfScrOpen(){if(!navigator.onLine)return gsfNotice('The screen link needs internet on both computers. Without internet, connect the projector with a cable and use “Open audience”.');GSB.screenOn=true;gsfScrPanel=true;gsbConnect();gsfScrRefresh();let w=setInterval(()=>{gsfScrRefresh();if(GSB.code&&GSB.ws&&GSB.ws.readyState===1){clearInterval(w);gsfScrLast='';sync()}},400);setTimeout(()=>clearInterval(w),20000)}
+ function gsfScrRefresh(){let acts=document.querySelector('header .actions');if(acts&&!$('gsfScrBtn')){let b=document.createElement('button');b.id='gsfScrBtn';b.title='Show the audience screen on another computer';b.onclick=()=>{gsfScrPanel=!gsfScrPanel;if(gsfScrPanel)gsfScrOpen();else gsfScrRefresh()};acts.prepend(b)}let b=$('gsfScrBtn');if(b)b.innerHTML='📺 Screen link'+(window.GSF_SCREENS?' <span class="gsf-scr-n">'+window.GSF_SCREENS+'</span>':'');
+  let p=$('gsfScrBox');if(!gsfScrPanel){p&&p.remove();return}if(!p){p=document.createElement('div');p.id='gsfScrBox';p.className='gsf-modal';document.body.appendChild(p);p.addEventListener('click',e=>{if(e.target===p){gsfScrPanel=false;gsfScrRefresh()}})}
+  let link=gsfScrLink();p.innerHTML='<div class="gsf-modal-card gsf-scr-card"><div class="tag">Screen link</div><h2>📺 Show the audience screen on another computer</h2>'+(link?'<p>On the other computer, open this link in Chrome or Edge:</p><div class="gsf-scr-link"><b>'+esc(link.replace(/^https:\/\//,''))+'</b><button onclick="navigator.clipboard.writeText(\''+link+'\');this.textContent=\'Copied ✓\'">Copy link</button></div><div class="row" style="align-items:center;gap:16px;margin:10px 0"><img src="'+GSB_URL+'/qrs/'+GSB.code+'.svg" alt="" width="140" height="140" style="background:#fff;border-radius:8px;padding:6px"><div><p style="margin:0 0 6px">Screen code: <b class="gsf-scr-code">'+esc(GSB.code)+'</b></p><p class="small" style="margin:0">'+(window.GSF_SCREENS?'✅ <b>'+window.GSF_SCREENS+' screen'+(window.GSF_SCREENS>1?'s':'')+' connected</b>':'Waiting for a screen to open the link…')+'</p></div></div><ol class="small"><li>Open the link on the other computer (it loads in a few seconds the first time).</li><li>Press <b>F11</b> there for full screen.</li><li>Run the game here as usual — the other screen follows along.</li></ol><p class="small muted">Needs internet on both computers. You can open the link on several screens at once. Sound plays from this computer. The same code is used for phone buzzers.</p>':'<p>Getting a link… (needs internet)</p>')+'<div class="row"><button class="primary" onclick="gsfScrPanel=false;gsfScrRefresh()">Done</button></div></div>'}
+if(!audience){setTimeout(gsfScrRefresh,1500);setInterval(()=>{if(!$('gsfScrBtn'))gsfScrRefresh()},3000)}
+
+document.head.insertAdjacentHTML('beforeend','<style>.gsf-scr-card{max-width:560px}.gsf-scr-link{display:flex;gap:8px;align-items:center;background:#0d1730;border:1px solid #2b3c66;border-radius:10px;padding:10px 12px;word-break:break-all}.gsf-scr-link b{flex:1;font-size:16px;color:#ffcc68}.gsf-scr-code{font-size:22px;letter-spacing:.2em;color:#ffcc68}.gsf-scr-n{background:#2f7a4a;color:#fff;border-radius:999px;padding:0 7px;margin-left:4px;font-size:12px}</style>');
 
 </script></body></html>
