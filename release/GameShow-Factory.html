@@ -2178,7 +2178,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 
 
 /* ===================== Batch 16: Automatic updates ===================== */
-const GSF_VERSION='2026.12.13.0009';
+const GSF_VERSION='2026.12.13.0020';
 let GSF_UPD={rel:null,panel:false,busy:false,pct:0,msg:''};
 GSF_BK_SKIP.push('appFile','updSkip');
 function gsfVerNewer(a,b){let x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0)}return false}
@@ -3007,10 +3007,17 @@ const GSF_PHRASES_AVOS=[
  ['Pirkei Avos','Who is wise? One who learns from every person'],
  ['Famous Saying','Actions speak louder than words'],
  ['Gemara','Know before whom you stand'],
+ ['Tehillim','Some trust in chariots and some in horses, but we call on the name of Hashem our G-d'],
  ['Famous Saying','Rome wasn\'t built in a day'],
  ['Pirkei Avos','It is not upon you to finish the work, but you are not free to stop'],
  ['Famous Saying','The light at the end of the tunnel'],
  ['Gemara','All Yidden are responsible for one another']];
 g2Coll=(orig=>function(kind){let c=orig(kind);if(kind==='phrase'&&!c.gsfAvos){c.gsfAvos=true;if(!c.list.some(s=>s.name==='Pirkei Avos, Gemara & Sayings'))c.list.push({id:uid(),name:'Pirkei Avos, Gemara & Sayings',items:GSF_PHRASES_AVOS.map(([category,text])=>({id:uid(),category,text:text.toUpperCase()}))})}return c})(g2Coll);
+
+/* add phrases that were added to the built-in set after it was first created */
+g2Coll=(orig=>function(kind){let c=orig(kind);if(kind==='phrase'&&!c.gsfAvos2){c.gsfAvos2=true;let s=c.list.find(x=>x.name==='Pirkei Avos, Gemara & Sayings');if(s){let active=s.id===c.active,list=active?g2().phrase.puzzles:(s.items||(s.items=[]));let t='SOME TRUST IN CHARIOTS AND SOME IN HORSES, BUT WE CALL ON THE NAME OF HASHEM OUR G-D';if(!list.some(x=>x.text===t))list.splice(Math.min(11,list.length),0,{id:uid(),category:'Tehillim',text:t})}}return c})(g2Coll);
+/* long phrases: smaller tiles so they fit on the projector */
+stageContent=(orig=>function(d,mini){let h=orig(d,mini);try{let st=d&&d.stage;if(!mini&&st&&st.kind==='g2'&&st.g==='phrase'&&Array.isArray(st.tiles)){let n=st.tiles.length;let cls=n>70?' gsf-xlong':n>48?' gsf-long':'';if(cls)h=h.replace('<div class="g2-phrase"','<div class="g2-phrase'+cls+'"')}}catch(e){}return h})(stageContent);
+document.head.insertAdjacentHTML('beforeend','<style>.g2-phrase.gsf-long .g2-word span{width:clamp(22px,min(3.9vw,6.4vh),72px);height:clamp(30px,min(5.4vw,8.8vh),98px);font-size:clamp(16px,min(3.2vw,5.2vh),60px)}.g2-phrase.gsf-xlong{gap:1vh 1.6vw}.g2-phrase.gsf-xlong .g2-word span{width:clamp(18px,min(3.3vw,5.4vh),62px);height:clamp(26px,min(4.5vw,7.4vh),84px);font-size:clamp(14px,min(2.7vw,4.4vh),50px);border-width:2px}.g2-phrase.gsf-xlong .g2-word{gap:.3vw}</style>');
 
 </script></body></html>
