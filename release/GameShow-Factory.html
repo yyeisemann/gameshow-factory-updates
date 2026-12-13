@@ -2178,7 +2178,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 
 
 /* ===================== Batch 16: Automatic updates ===================== */
-const GSF_VERSION='2026.12.13.0041';
+const GSF_VERSION='2026.12.13.0105';
 let GSF_UPD={rel:null,panel:false,busy:false,pct:0,msg:''};
 GSF_BK_SKIP.push('appFile','updSkip');
 function gsfVerNewer(a,b){let x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0)}return false}
@@ -3026,5 +3026,19 @@ g2Coll=(orig=>function(kind){let c=orig(kind);if(kind==='phrase'&&!c.gsfAvos2){c
 /* long phrases: smaller tiles so they fit on the projector */
 stageContent=(orig=>function(d,mini){let h=orig(d,mini);try{let st=d&&d.stage;if(!mini&&st&&st.kind==='g2'&&st.g==='phrase'&&Array.isArray(st.tiles)){let n=st.tiles.length;let cls=n>70?' gsf-xlong':n>48?' gsf-long':'';if(cls)h=h.replace('<div class="g2-phrase"','<div class="g2-phrase'+cls+'"')}}catch(e){}return h})(stageContent);
 document.head.insertAdjacentHTML('beforeend','<style>.g2-phrase.gsf-long .g2-word span{width:clamp(22px,min(3.9vw,6.4vh),72px);height:clamp(30px,min(5.4vw,8.8vh),98px);font-size:clamp(16px,min(3.2vw,5.2vh),60px)}.g2-phrase.gsf-xlong{gap:1vh 1.6vw}.g2-phrase.gsf-xlong .g2-word span{width:clamp(18px,min(3.3vw,5.4vh),62px);height:clamp(26px,min(4.5vw,7.4vh),84px);font-size:clamp(14px,min(2.7vw,4.4vh),50px);border-width:2px}.g2-phrase.gsf-xlong .g2-word{gap:.3vw}</style>');
+
+/* ===================== Batch 35: ⏹ End game — stop the current game any time and go back to its start screen ===================== */
+function gsfGameLive(){try{let g=g2L();if(g&&!g.done)return true}catch(e){}return gsfInProgress()}
+function gsfEndGame(){if(!confirm('End this game now?\n\nThe game stops and goes back to its start screen, so you can set up a new one. Team scores stay as they are (use ↺ on Team scores to reset them).'))return;
+ try{stopClock()}catch(e){}try{stopSound()}catch(e){}try{if(typeof GSA!=='undefined'&&GSA)gsaEnd(true)}catch(e){}try{if(typeof gsfPhTimerStop==='function')gsfPhTimerStop()}catch(e){}try{gsbSend({type:'lock',label:''})}catch(e){}
+ try{jsGame=null;clue=null;selected=null;winner=null;used.clear&&0}catch(e){}
+ try{if(show.matching&&show.matching.live)show.matching.live=null}catch(e){}
+ try{if(show.g2&&show.g2.live)show.g2.live=null}catch(e){}
+ try{if(typeof gsfZ!=='undefined')Object.keys(gsfZ).forEach(i=>{gsfZ[i].o.remove();delete gsfZ[i]})}catch(e){}
+ try{preflight=null}catch(e){}
+ let g=game;setStage({kind:'welcome'});try{navigate(g)}catch(e){render()}sync();gsfToast('Game ended — set up a new one when you’re ready')}
+function gsfEndBtn(){if(audience)return;let acts=document.querySelector('header .actions');if(!acts)return;let b=$('gsfEndBtn'),show_=gsfGameLive()&&game!=='home';if(show_&&!b){b=document.createElement('button');b.id='gsfEndBtn';b.className='bad';b.innerHTML='⏹ End game';b.title='Stop this game and go back to its start screen';b.onclick=gsfEndGame;acts.prepend(b)}else if(!show_&&b)b.remove()}
+if(!audience){render=(orig=>function(){let r=orig.apply(this,arguments);try{gsfEndBtn()}catch(e){}return r})(render);setInterval(()=>{try{gsfEndBtn()}catch(e){}},1500)}
+document.head.insertAdjacentHTML('beforeend','<style>#gsfEndBtn{background:#5a1a1a!important;border:1px solid #c0504d!important;color:#ffd6d6!important;font-weight:800}</style>');
 
 </script></body></html>
