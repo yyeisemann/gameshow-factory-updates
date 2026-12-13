@@ -2178,7 +2178,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 
 
 /* ===================== Batch 16: Automatic updates ===================== */
-const GSF_VERSION='2026.12.13.0020';
+const GSF_VERSION='2026.12.13.0041';
 let GSF_UPD={rel:null,panel:false,busy:false,pct:0,msg:''};
 GSF_BK_SKIP.push('appFile','updSkip');
 function gsfVerNewer(a,b){let x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0)}return false}
@@ -2906,6 +2906,13 @@ if(typeof GSF_GUIDES!=='undefined'&&GSF_GUIDES.phrase){let i=GSF_GUIDES.phrase.d
 
 stageContent=(orig=>function(d,mini){let h=orig(d,mini);try{let st=d&&d.stage;if(st&&st.kind==='g2'&&st.g==='phrase'&&st.partial&&!st.solved)h+='<div class="g2-part-aud">⏱ '+st.partial+'% POINTS NOW — call a letter!</div>'}catch(e){}return h})(stageContent);
 document.head.insertAdjacentHTML('beforeend','<style>.g2-part-aud{margin-top:1.2vh;font-size:clamp(14px,2.2vw,38px);font-weight:900;color:#1a1200;background:linear-gradient(90deg,#ffd54f,#ffb300);border-radius:14px;padding:.5vh 2vw;display:inline-block}</style>');
+/* ---------- wrong steal = that team misses its next turn ---------- */
+g2PhraseStealWrong=(orig=>function(id){let l=g2L();if(l){l.skipNext=(l.skipNext||[]).filter(x=>x!==id).concat(id)}orig.apply(this,arguments);if(l){let t=g2Team(id);l.msg=(t?t.name:'')+' tried to steal — wrong! They miss their next turn. '+g2PhraseTeam().name+', keep going.';g2Stage();render()}})(g2PhraseStealWrong);
+g2Stage=(orig=>function(){let l=g2L();if(l&&l.kind==='phrase'&&!l.solved&&l.phase==='spin'&&(l.skipNext||[]).length&&show.teams.length>1){let guard=0;while(guard++<show.teams.length){let t=g2PhraseTeam();if(!t||!l.skipNext.includes(t.id))break;l.skipNext=l.skipNext.filter(x=>x!==t.id);l.turn++;l.msg=t.name+' misses this turn (wrong steal). '+g2PhraseTeam().name+', your turn!'}}return orig.apply(this,arguments)})(g2Stage);
+g2Controls=(orig=>function(kind,l){let h=orig(kind,l);if(kind!=='phrase'||!l)return h;h=h.replace('<span>Wrong:</span>','<span>Wrong (misses next turn):</span>');let sk=(l.skipNext||[]).map(id=>g2Team(id)).filter(Boolean);if(sk.length&&!l.solved)h=h.replace('<div class="g2-keys"','<p class="small gsf-vowel-note">⏭ Will miss their next turn: <b>'+sk.map(t=>esc(t.name)).join(', ')+'</b></p><div class="g2-keys"');return h})(g2Controls);
+g2PhraseNext=(orig=>function(){let l=g2L();if(l)l.skipNext=[];return orig.apply(this,arguments)})(g2PhraseNext);
+gsfRules=(orig=>function(kind){let r=orig(kind)||[];if(kind!=='phrase')return r;return r.map(x=>typeof x==='string'&&/STEAL by solving/.test(x)?x+' A wrong steal means that team misses its next turn.':x)})(gsfRules);
+if(typeof GSF_GUIDES!=='undefined'&&GSF_GUIDES.phrase)GSF_GUIDES.phrase.during=GSF_GUIDES.phrase.during.map(x=>x.startsWith('🖐 Steal')?x+' A team that steals wrong misses its next turn (the app skips it automatically).':x);
 
 /* ===================== Batch 31: settings remembered automatically + setting profiles + big update notice ===================== */
 G2_PREF_KEYS.phrase=['phrase',['values','solveBonus','scoring','buyVowels','vowelCost','letterSeconds','partialSecs','latePct','stealAfter']];
