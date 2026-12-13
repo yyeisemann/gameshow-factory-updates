@@ -2178,7 +2178,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 
 
 /* ===================== Batch 16: Automatic updates ===================== */
-const GSF_VERSION='2026.12.13.0105';
+const GSF_VERSION='2026.12.13.0140';
 let GSF_UPD={rel:null,panel:false,busy:false,pct:0,msg:''};
 GSF_BK_SKIP.push('appFile','updSkip');
 function gsfVerNewer(a,b){let x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0)}return false}
@@ -2913,6 +2913,21 @@ g2Controls=(orig=>function(kind,l){let h=orig(kind,l);if(kind!=='phrase'||!l)ret
 g2PhraseNext=(orig=>function(){let l=g2L();if(l)l.skipNext=[];return orig.apply(this,arguments)})(g2PhraseNext);
 gsfRules=(orig=>function(kind){let r=orig(kind)||[];if(kind!=='phrase')return r;return r.map(x=>typeof x==='string'&&/STEAL by solving/.test(x)?x+' A wrong steal means that team misses its next turn.':x)})(gsfRules);
 if(typeof GSF_GUIDES!=='undefined'&&GSF_GUIDES.phrase)GSF_GUIDES.phrase.during=GSF_GUIDES.phrase.during.map(x=>x.startsWith('🖐 Steal')?x+' A team that steals wrong misses its next turn (the app skips it automatically).':x);
+/* ---------- 5-second "buy a vowel?" decision time after a good letter ---------- */
+function gsfPhDecideSecs(){let ph=g2().phrase;if(ph.decideSecs===undefined)ph.decideSecs=5;return Math.max(0,Number(ph.decideSecs)||0)}
+let gsfPhD=null;
+function gsfPhDecideStop(){if(gsfPhD){clearTimeout(gsfPhD.t);gsfPhD=null}if(clock&&clock.reason==='phrasedecide')stopClock();let l=g2L();if(l&&l.decideUp){l.decideUp=false}}
+function gsfPhDecideStart(){let l=g2L(),s=gsfPhDecideSecs();if(!l||l.kind!=='phrase'||l.solved||l.phase!=='spin'||!s||!gsfVowelOn())return;let t=g2PhraseTeam();if(gsfVowelFunds(t,l)<gsfVowelCost())return;gsfPhDecideStop();startClock(s,'phrasedecide');l.decideUp=false;gsfPhD={t:setTimeout(()=>{gsfPhD=null;if(g2L()!==l||l.phase!=='spin'||l.solved)return;l.decideUp=true;fireCue('timeout',1200);if(clock&&clock.reason==='phrasedecide')stopClock();g2Stage();render()},s*1000+150)};g2Stage();render()}
+g2PhraseGuess=(orig=>function(letter){let l=g2L(),turn=l&&l.turn,ph=l&&l.phase;let r=orig.apply(this,arguments);if(l&&ph==='letter'&&l.phase==='spin'&&l.turn===turn&&!l.solved)gsfPhDecideStart();return r})(g2PhraseGuess);
+g2PhraseBuyVowel=(orig=>function(letter){gsfPhDecideStop();let l=g2L(),turn=l&&l.turn;let r=orig.apply(this,arguments);if(l&&l.phase==='spin'&&l.turn===turn&&!l.solved)gsfPhDecideStart();return r})(g2PhraseBuyVowel);
+['g2PhraseSpin','g2PhraseSolve','g2PhraseWrongSolve','g2PhraseSkipTurn','g2PhraseNext'].forEach(n=>{let o=window[n];if(typeof o!=='function')return;window[n]=function(){gsfPhDecideStop();return o.apply(this,arguments)}});
+gsfEndGame=(orig=>function(){gsfPhDecideStop();return orig.apply(this,arguments)})(gsfEndGame);
+g2Stage=(orig=>function(){let l=g2L();if(l&&l.kind==='phrase'&&l.phase!=='spin')l.decideUp=false;let r=orig.apply(this,arguments);if(l&&l.kind==='phrase'&&stage&&stage.kind==='g2'&&stage.g==='phrase'){stage.decide=l.phase==='spin'&&!l.solved?(l.decideUp?'up':(gsfPhD?'on':'')):'';sync()}return r})(g2Stage);
+g2Controls=(orig=>function(kind,l){let h=orig(kind,l);if(kind!=='phrase'||!l||l.solved||l.phase!=='spin')return h;let t=g2PhraseTeam();let box=l.decideUp?'<div class="gsf-tu-box"><b>⏱ Decision time is up.</b> Spin the wheel for '+esc(t.name)+' (or let them solve).</div>':gsfPhD?'<div class="gsf-steal-box"><b>⏱ '+esc(t.name)+': buy a vowel?</b> They have '+gsfPhDecideSecs()+' seconds to decide — click the gold vowel, or wait and spin.</div>':'';return box?h.replace('<div class="g2-keys"',box+'<div class="g2-keys"'):h})(g2Controls);
+stageContent=(orig=>function(d,mini){let h=orig(d,mini);try{let st=d&&d.stage;if(st&&st.kind==='g2'&&st.g==='phrase'&&!st.solved&&st.decide)h+='<div class="'+(st.decide==='up'?'g2-tu-aud':'g2-vowel-aud')+'">'+(st.decide==='up'?'⏱ Time to spin!':'⏱ Buy a vowel? Decide now…')+'</div>'}catch(e){}return h})(stageContent);
+g2RulesPanel=(orig=>function(kind){let h=orig(kind);if(kind!=='phrase')return h;return h.replace('<label class="gsf-vw-set">','<label class="gsf-vw-set">Seconds to decide on buying a vowel after a good letter <input type="number" min="0" step="1" value="'+gsfPhDecideSecs()+'" style="width:60px" onchange="g2().phrase.decideSecs=Math.max(0,Number(this.value)||0);render()"> <span class="small muted">(0 = off)</span></label><label class="gsf-vw-set">')})(g2RulesPanel);
+gsfRules=(orig=>function(kind){let r=orig(kind)||[];if(kind!=='phrase'||!gsfVowelOn()||!gsfPhDecideSecs())return r;let i=r.findIndex(x=>/Vowels \(A E I O U\)/.test(x));r.splice(i+1,0,'After a good letter you have '+gsfPhDecideSecs()+' seconds to decide whether to buy a vowel. Then the presenter spins the wheel for you.');return r})(gsfRules);
+if(typeof GSF_GUIDES!=='undefined'&&GSF_GUIDES.phrase)GSF_GUIDES.phrase.during.push('⏱ After a good letter (and after a vowel that is in the phrase), a 5-second countdown gives the team time to decide on buying a vowel. When it ends you are told “Decision time is up” — then click Spin.');
 
 /* ===================== Batch 31: settings remembered automatically + setting profiles + big update notice ===================== */
 G2_PREF_KEYS.phrase=['phrase',['values','solveBonus','scoring','buyVowels','vowelCost','letterSeconds','partialSecs','latePct','stealAfter']];
@@ -2960,8 +2975,8 @@ if(audience&&GSF_SCREEN_CODE){
   document.title='GameShow Factory — Screen '+GSF_SCREEN_CODE})();
 }
 var gsfScrLast='',gsfScrT=null,gsfScrPanel=false;window.GSF_SCREENS=0;
- function gsfScrSend(){gsfScrT=null;if(!GSB.ws||GSB.ws.readyState!==1)return;try{let d=state();d.now=Date.now();let s=JSON.stringify(d);if(s===gsfScrLast)return;gsfScrLast=s;GSB.ws.send(JSON.stringify({type:'screen',d:s}))}catch(e){console.warn(e)}}
-if(!audience)sync=(orig=>function(){let r=orig.apply(this,arguments);if(GSB.ws&&GSB.ws.readyState===1&&(window.GSF_SCREENS||GSB.screenOn)&&!gsfScrT)gsfScrT=setTimeout(gsfScrSend,120);return r})(sync);
+ function gsfScrSend(){gsfScrT=null;if(!GSB.ws||GSB.ws.readyState!==1)return;try{let d=state();d.now=Date.now();if(!['board','clue','challenge','final','daily'].includes(d.stage&&d.stage.kind))d.categories=[];let s=JSON.stringify(d);if(s===gsfScrLast)return;gsfScrLast=s;GSB.ws.send(JSON.stringify({type:'screen',d:s}))}catch(e){console.warn(e)}}
+if(!audience)sync=(orig=>function(){let r=orig.apply(this,arguments);if(GSB.ws&&GSB.ws.readyState===1&&(window.GSF_SCREENS||GSB.screenOn)&&!gsfScrT)gsfScrT=setTimeout(gsfScrSend,30);return r})(sync);
 if(!audience)setInterval(()=>{if(clock&&(window.GSF_SCREENS||GSB.screenOn))sync()},1000);
  /* listen for screen counts from the server */
 if(!audience)setInterval(()=>{let ws=GSB.ws;if(!ws||ws.gsfScr)return;ws.gsfScr=true;ws.addEventListener('message',e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}if(m.type==='screens'){window.GSF_SCREENS=m.n;gsfScrLast='';if(m.n)sync();gsfScrRefresh()}})},500);
