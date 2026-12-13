@@ -2178,7 +2178,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 
 
 /* ===================== Batch 16: Automatic updates ===================== */
-const GSF_VERSION='2026.12.13.0003';
+const GSF_VERSION='2026.12.13.0009';
 let GSF_UPD={rel:null,panel:false,busy:false,pct:0,msg:''};
 GSF_BK_SKIP.push('appFile','updSkip');
 function gsfVerNewer(a,b){let x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0)}return false}
@@ -2993,5 +2993,24 @@ if(audience&&GSF_SCREEN_CODE){
  window.gsfScreenMsg=function(m){if(m.type==='screenfiles'&&m.d){try{let f=JSON.parse(m.d);Object.assign(audioSettings().files,f)}catch(e){}return true}if(m.type==='screenx'&&m.d){let x;try{x=JSON.parse(m.d)}catch(e){return true}if(['background','stageMusic'].includes(x.f))window.gsfSndLast=x;if(x.f==='stopSound'||x.f==='stopBackground')window.gsfSndLast=null;if(unlocked)gsfSndRun(x);return true}return false};
 }
 document.head.insertAdjacentHTML('beforeend','<style>.gsf-snd-opt{display:flex;flex-direction:column;gap:4px;background:#0d1730;border:1px solid #2b3c66;border-radius:10px;padding:8px 12px;margin:8px 0}.gsf-snd-opt label{display:flex;gap:6px;align-items:center}.gsf-snd-opt input{width:auto}#gsfSndGate{position:fixed;left:50%;bottom:6vh;transform:translateX(-50%);z-index:99;background:#ffcc68;color:#1a1200;font:800 clamp(14px,1.8vw,28px) system-ui;padding:.8em 1.4em;border-radius:999px;box-shadow:0 10px 30px #0008;cursor:pointer;animation:gsfStealPulse 1.2s ease-in-out infinite}</style>');
+
+/* ===================== Batch 34: Built-in phrase set — Pirkei Avos, Gemara & Sayings ===================== */
+const GSF_PHRASES_AVOS=[
+ ['Pirkei Avos','Do not judge your friend until you have stood in his place'],
+ ['Famous Saying','The early bird catches the worm'],
+ ['Gemara','The one who wants to take from his friend must bring the proof'],
+ ['Science','For every action there is an equal and opposite reaction'],
+ ['Pirkei Avos','Receive every person with a cheerful face'],
+ ['Navi','When a lion roars, who doesn\'t tremble?'],
+ ['Famous Saying','Don\'t count your chickens before they hatch'],
+ ['Gemara','One who saves a single life is as if he saved an entire world'],
+ ['Pirkei Avos','Who is wise? One who learns from every person'],
+ ['Famous Saying','Actions speak louder than words'],
+ ['Gemara','Know before whom you stand'],
+ ['Famous Saying','Rome wasn\'t built in a day'],
+ ['Pirkei Avos','It is not upon you to finish the work, but you are not free to stop'],
+ ['Famous Saying','The light at the end of the tunnel'],
+ ['Gemara','All Yidden are responsible for one another']];
+g2Coll=(orig=>function(kind){let c=orig(kind);if(kind==='phrase'&&!c.gsfAvos){c.gsfAvos=true;if(!c.list.some(s=>s.name==='Pirkei Avos, Gemara & Sayings'))c.list.push({id:uid(),name:'Pirkei Avos, Gemara & Sayings',items:GSF_PHRASES_AVOS.map(([category,text])=>({id:uid(),category,text:text.toUpperCase()}))})}return c})(g2Coll);
 
 </script></body></html>
