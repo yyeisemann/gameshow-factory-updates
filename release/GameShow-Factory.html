@@ -2178,7 +2178,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 
 
 /* ===================== Batch 16: Automatic updates ===================== */
-const GSF_VERSION='2026.12.12.2354';
+const GSF_VERSION='2026.12.13.0003';
 let GSF_UPD={rel:null,panel:false,busy:false,pct:0,msg:''};
 GSF_BK_SKIP.push('appFile','updSkip');
 function gsfVerNewer(a,b){let x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0)}return false}
@@ -2944,6 +2944,7 @@ if(audience&&GSF_SCREEN_CODE){
   function msg(t){let e=$('gsfScrWait');if(e)e.textContent=t}
   function open(){try{ws&&ws.close()}catch(e){}ws=new WebSocket(location.origin.replace(/^http/,'ws')+'/ws?role=screen&room='+encodeURIComponent(GSF_SCREEN_CODE));
    ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}
+    if(window.gsfScreenMsg&&window.gsfScreenMsg(m))return;
     if(m.type==='noroom'){msg('Waiting for the presenter to open GameShow Factory and click 📺 Screen link…');return}
     if(m.type==='waiting'){msg('Connected. Waiting for the presenter…');return}
     if(m.type==='screen'&&m.d){try{let d=JSON.parse(m.d);if(d.now)offset=Date.now()-d.now;let tu=d.stage&&d.stage.timeUp;if(tu&&tu.at)tu.at+=offset;renderAudience(d);last=Date.now()}catch(err){console.error(err)}}};
@@ -2965,5 +2966,32 @@ if(!audience)setInterval(()=>{let ws=GSB.ws;if(!ws||ws.gsfScr)return;ws.gsfScr=t
 if(!audience){setTimeout(gsfScrRefresh,1500);setInterval(()=>{if(!$('gsfScrBtn'))gsfScrRefresh()},3000)}
 
 document.head.insertAdjacentHTML('beforeend','<style>.gsf-scr-card{max-width:560px}.gsf-scr-link{display:flex;gap:8px;align-items:center;background:#0d1730;border:1px solid #2b3c66;border-radius:10px;padding:10px 12px;word-break:break-all}.gsf-scr-link b{flex:1;font-size:16px;color:#ffcc68}.gsf-scr-code{font-size:22px;letter-spacing:.2em;color:#ffcc68}.gsf-scr-n{background:#2f7a4a;color:#fff;border-radius:999px;padding:0 7px;margin-left:4px;font-size:12px}</style>');
+
+/* ===================== Batch 33: Screen link plays the music and sound effects ===================== */
+const GSF_SND_PLAY=['background','effect','fireCue','tone','sayVoice','drumHit','stageMusic','playIntroAudio'];
+const GSF_SND_STOP=['stopBackground','stopEffects','stopSound','cancelVoice','duckVoice','haltIntroAudio'];
+let gsfSndDepth=0;
+function gsfSndMode(){return show.settings.screenSound||'screens'}
+function gsfSndRemote(){return !audience&&window.GSF_SCREENS>0&&GSB.ws&&GSB.ws.readyState===1}
+function gsfSndCfg(){let a=audioSettings(),c={};for(let [k,v] of Object.entries(a))if(k!=='files')c[k]=v;return {sound:!!show.settings.sound,audio:c}}
+function gsfSndSend(f,args){try{let a=[...args].map(x=>typeof x==='function'?null:x);GSB.ws.send(JSON.stringify({type:'screenx',d:JSON.stringify({f,a,cfg:gsfSndCfg()})}))}catch(e){}}
+if(!audience)[...GSF_SND_PLAY,...GSF_SND_STOP].forEach(n=>{let o=window[n];if(typeof o!=='function')return;let play=GSF_SND_PLAY.includes(n);window[n]=function(){if(gsfSndDepth>0)return o.apply(this,arguments);let remote=gsfSndRemote();if(remote)gsfSndSend(n,arguments);if(remote&&play&&gsfSndMode()==='screens'){if(n==='effect')return true;return}gsfSndDepth++;try{return o.apply(this,arguments)}finally{gsfSndDepth--}}});
+/* custom (uploaded) sound files go to the screens once; built-in sounds are already in their copy */
+let gsfSndFilesKey='';
+function gsfSndFiles(force){if(!gsfSndRemote())return;let files=audioSettings().files||{},out={};for(let [id,f] of Object.entries(files)){let b=typeof bundledSoundFiles!=='undefined'&&bundledSoundFiles[id];if(!(b&&b.data===f.data))out[id]=f}let key=Object.keys(out).sort().join(',')+'|'+window.GSF_SCREENS;if(!force&&key===gsfSndFilesKey)return;gsfSndFilesKey=key;try{GSB.ws.send(JSON.stringify({type:'screenfiles',d:JSON.stringify(out)}))}catch(e){}}
+if(!audience){setInterval(()=>gsfSndFiles(false),3000);let lastN=0;setInterval(()=>{let n=window.GSF_SCREENS||0;if(n>lastN&&n){gsfSndFiles(true);if(show.settings.sound&&stage)try{stageMusic(stage)}catch(e){}}lastN=n},700)}
+/* where the sound plays: a choice in the Screen link box */
+function gsfSndSet(v){show.settings.screenSound=v;if(v==='screens'&&gsfSndRemote()){try{stopBackground();stopEffects()}catch(e){}}else if(v==='both'&&show.settings.sound&&stage){gsfSndDepth++;try{stageMusic(stage)}catch(e){}finally{gsfSndDepth--}}gsfScrRefresh();sync()}
+gsfScrRefresh=(orig=>function(){orig.apply(this,arguments);let c=document.querySelector('#gsfScrBox .gsf-scr-card');if(!c||c.querySelector('.gsf-snd-opt'))return;let m=gsfSndMode();let p=[...c.querySelectorAll('p.small.muted')].pop();let html='<div class="gsf-snd-opt"><b>🔊 Music and sound effects play on:</b><label><input type="radio" name="gsfsnd" '+(m==='screens'?'checked':'')+' onchange="gsfSndSet(\'screens\')"> The audience screen only</label><label><input type="radio" name="gsfsnd" '+(m==='both'?'checked':'')+' onchange="gsfSndSet(\'both\')"> The audience screen and this computer</label><span class="small muted">On the audience screen, click once anywhere to turn its sound on (browsers require one click).</span></div>';if(p)p.insertAdjacentHTML('beforebegin',html);if(p)p.innerHTML=p.innerHTML.replace('Sound plays from this computer. ','')})(gsfScrRefresh);
+/* ---------- screen side ---------- */
+if(audience&&GSF_SCREEN_CODE){
+ let unlocked=false;
+ function gsfSndUnlock(){if(unlocked)return;unlocked=true;try{(window.audioCtx||(window.audioCtx=new(window.AudioContext||window.webkitAudioContext)())).resume()}catch(e){}try{let a=new Audio();a.muted=true;a.play().catch(()=>{})}catch(e){}$('gsfSndGate')?.remove();if(window.gsfSndLast)gsfSndRun(window.gsfSndLast)}
+ setTimeout(()=>{if(unlocked)return;let g=document.createElement('div');g.id='gsfSndGate';g.innerHTML='🔊 Click anywhere to turn on the sound';document.body.appendChild(g)},600);
+ addEventListener('pointerdown',gsfSndUnlock);addEventListener('keydown',gsfSndUnlock);
+ function gsfSndRun(x){try{show.settings.sound=x.cfg?x.cfg.sound:show.settings.sound;let a=audioSettings();if(x.cfg&&x.cfg.audio)for(let [k,v] of Object.entries(x.cfg.audio))a[k]=v;if(typeof window[x.f]==='function')window[x.f](...(x.a||[]))}catch(e){console.warn('screen sound',e)}}
+ window.gsfScreenMsg=function(m){if(m.type==='screenfiles'&&m.d){try{let f=JSON.parse(m.d);Object.assign(audioSettings().files,f)}catch(e){}return true}if(m.type==='screenx'&&m.d){let x;try{x=JSON.parse(m.d)}catch(e){return true}if(['background','stageMusic'].includes(x.f))window.gsfSndLast=x;if(x.f==='stopSound'||x.f==='stopBackground')window.gsfSndLast=null;if(unlocked)gsfSndRun(x);return true}return false};
+}
+document.head.insertAdjacentHTML('beforeend','<style>.gsf-snd-opt{display:flex;flex-direction:column;gap:4px;background:#0d1730;border:1px solid #2b3c66;border-radius:10px;padding:8px 12px;margin:8px 0}.gsf-snd-opt label{display:flex;gap:6px;align-items:center}.gsf-snd-opt input{width:auto}#gsfSndGate{position:fixed;left:50%;bottom:6vh;transform:translateX(-50%);z-index:99;background:#ffcc68;color:#1a1200;font:800 clamp(14px,1.8vw,28px) system-ui;padding:.8em 1.4em;border-radius:999px;box-shadow:0 10px 30px #0008;cursor:pointer;animation:gsfStealPulse 1.2s ease-in-out infinite}</style>');
 
 </script></body></html>
