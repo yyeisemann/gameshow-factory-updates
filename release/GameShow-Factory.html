@@ -2178,7 +2178,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 
 
 /* ===================== Batch 16: Automatic updates ===================== */
-const GSF_VERSION='2026.12.17.2309';
+const GSF_VERSION='2026.12.17.2333';
 let GSF_UPD={rel:null,panel:false,busy:false,pct:0,msg:''};
 GSF_BK_SKIP.push('appFile','updSkip');
 function gsfVerNewer(a,b){let x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0)}return false}
@@ -3087,5 +3087,18 @@ commitGameSetup=(orig=>function(){let p=preflight,o=p&&p.options;let r=orig.appl
 ladderGrade=(orig=>function(id,quiet){let res=orig.apply(this,arguments);let t=ladderTeam(id),l=ladder();if(t&&l.loseAll){let r=ladderRun(t);if(r.status==='wrong'&&!r.lostAll){if(r.bank>0){t.score-=r.bank;r.bank=0}r.lostAll=true;r.dropped=true;r.safeNote='LOSES EVERYTHING';if(!quiet)updateLadder()}}return res})(ladderGrade);
 gsfLadderSettingsPanel=(orig=>function(){let l=ladder();return orig().replace('<h2>Game-show extras</h2>','<h2>Game-show extras</h2><label><input type="checkbox" '+(l.loseAll?'checked':'')+' onchange="ladder().loseAll=this.checked;if(this.checked){ladder().wrong=\'stop\';ladder().walkaway=true}updateLadderOrRender()"> <b>A wrong answer loses everything</b> (they can walk away before answering to keep what they have)</label>')})(gsfLadderSettingsPanel);
 gsfRules=(orig=>function(kind){let r=orig(kind)||[];if(kind!=='ladderlive'||!ladder().loseAll)return r;return r.map(x=>typeof x==='string'&&/^A wrong answer ends your climb/.test(x)?'A wrong answer ends your climb and you LOSE EVERYTHING you won. Not sure? You can walk away before answering and keep what you have.':x)})(gsfRules);
+
+/* ===================== Batch 38: update box fixes ===================== */
+/* only rebuild the update panel when its content really changes, so clicks aren't lost during a live game */
+gsfUpdRefresh=(orig=>function(){let p=$('gsfUpdPanel'),keep=null;if(p&&GSF_UPD.panel){keep=p;p.id='gsfUpdPanelOld'}
+ let ret=orig.apply(this,arguments);let n=$('gsfUpdPanel');
+ if(keep){if(n&&n!==keep){if(n.innerHTML!==keep.innerHTML)keep.innerHTML=n.innerHTML;n.remove()}if(GSF_UPD.panel)keep.id='gsfUpdPanel';else keep.remove()}
+ return ret})(gsfUpdRefresh);
+document.head.insertAdjacentHTML('beforeend','<style>p.gsf-bad,div.gsf-bad{display:block;width:auto;height:auto;border-radius:10px;place-items:initial;padding:8px 12px;font-weight:700;line-height:1.4}b.gsf-bad{display:inline;width:auto;height:auto;background:none;color:#ff9db5;border-radius:0}</style>');
+/* after "Update now" + restart, check the open copy really is the new version. If not, the update went into a DIFFERENT copy of the file (same name, other folder). */
+if(!audience)setTimeout(async()=>{try{let j=await gsfGet('justUpdated');if(!j||!j.to||j.to===GSF_VERSION||!gsfVerNewer(j.to,GSF_VERSION))return;await gsfPut('justUpdated',null);try{await gsfPut('appFile',null)}catch(e){}
+ let path='';try{path=decodeURIComponent(location.pathname)}catch(e){path=location.pathname}
+ let b=document.createElement('div');b.className='gsf-modal';b.id='gsfUpdWrong';b.innerHTML='<div class="gsf-modal-card gsf-upd-big"><h2>⚠ The update went into a different copy</h2><p>The new version was saved, but into another GameShow-Factory.html — not the one you have open now.</p><p class="small">The one open now is:<br><b style="word-break:break-all">'+esc(path)+'</b></p><p>Click <b>Update now</b> again and pick <b>this</b> file. (Tip: keep just one copy of GameShow Factory, and open it from the same place each time.)</p><div class="row"><button class="primary" id="gsfUpdWrongGo">Update now</button><button id="gsfUpdWrongX">Later</button></div></div>';document.body.appendChild(b);
+ $('gsfUpdWrongGo').onclick=()=>{b.remove();GSF_UPD.panel=true;gsfUpdRefresh();gsfUpdNow()};$('gsfUpdWrongX').onclick=()=>b.remove()}catch(e){}},1200);
 
 </script></body></html>
